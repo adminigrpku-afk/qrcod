@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>QRCOD dashboard</title>
-<meta name="claude:search" content="Dashboard pembuat kode QR bermerek QRCOD: daftar kode QR saya, buat QR baru dalam tiga langkah, lalu upgrade ke paket Pro atau Bisnis lewat halaman pembayaran QRIS, virtual account, atau e-wallet lewat Midtrans. Tampilan biru terang dengan kartu QR putih, mirip aplikasi SaaS generator QR.">
+<meta name="claude:search" content="Dashboard pembuat kode QR bermerek QRCOD: daftar kode QR saya, buat QR baru dalam tiga langkah, lalu upgrade ke paket Pro atau Bisnis dengan invoice PDF yang bisa dicetak dan pembayaran transfer bank. Tampilan biru terang dengan kartu QR putih, mirip aplikasi SaaS generator QR.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -16,7 +16,8 @@ h1,h2,h3,.logo{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;mar
 button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
 button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:600}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.pri{background:var(--blue);color:#fff}.sec{background:var(--blue2);color:var(--ink)}.ghost{background:none;color:var(--mute)}
+.pri{background:var(--blue);color:#fff}
+a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:10px;font-weight:600;text-decoration:none;flex:1;color:var(--ink)}a.btn.pri{color:#fff}.sec{background:var(--blue2);color:var(--ink)}.ghost{background:none;color:var(--mute)}
 .gold{background:var(--acc);color:#14110a}
 input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card)}
 label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
@@ -116,11 +117,6 @@ const PLANS=[
  {k:'pro',n:'Pro',m:49000,y:39000,best:1,f:['QR tanpa batas','QR dinamis (ubah link kapan saja)','Statistik pemindaian','Logo & bingkai kustom','Jenis PDF & Pembayaran']},
  {k:'biz',n:'Bisnis',m:149000,y:119000,f:['Semua fitur Pro','5 anggota tim','Domain pendek sendiri','Ekspor laporan','Dukungan prioritas']}
 ];
-const METHODS=[
- {k:'qris',n:'QRIS',d:'Semua e-wallet & m-banking'},
- {k:'va',n:'Virtual account',d:'BCA, BNI, BRI, Mandiri'},
- {k:'ew',n:'E-wallet',d:'GoPay, ShopeePay'}
-];
 const COLORS=['#0d1330','#1f4fff','#e5484d','#14a866','#8a4b00','#6b2bd9'];
 const FREE_LIMIT=5;
 const rp=n=>'Rp'+n.toLocaleString('id-ID');
@@ -169,7 +165,7 @@ function header(){
  const H={list:['Kode QR saya','Semua kode QR Anda di satu tempat. Buat, ubah, dan upgrade ke Pro kapan saja.'],
   create:['Buat kode QR','Tiga langkah: pilih jenis, isi konten, atur desain.'],
   pricing:['Pilih paket','Mulai gratis. Upgrade saat butuh QR dinamis dan statistik.'],
-  checkout:['Pembayaran','Selesaikan pembayaran untuk mengaktifkan paket Anda.']};
+  checkout:['Invoice & pembayaran','Buat invoice, transfer, lalu paket aktif setelah diverifikasi.']};
  $('heroT').textContent=H[S.view][0];$('heroP').textContent=H[S.view][1];
  const tot=S.qrs.reduce((a,q)=>a+q.scans,0);
  $('stats').innerHTML=`<div><b>${S.qrs.length}${isPro()?'':'/'+FREE_LIMIT}</b><span>Kode QR</span></div><div><b>${tot.toLocaleString('id-ID')}</b><span>Total scan</span></div><div><b>${S.qrs.filter(q=>q.dyn).length}</b><span>QR dinamis</span></div>`;
@@ -221,49 +217,70 @@ function vPricing(){
  <p class="note">Batalkan kapan saja. Kode QR statis yang sudah dibuat tidak dimatikan saat paket berakhir.</p>`;
 }
 
+const STAT={unpaid:['Belum dibayar','var(--bad)'],awaiting:['Menunggu verifikasi','#b7791f'],paid:['Lunas','var(--ok)'],cancelled:['Dibatalkan','var(--mute)']};
+const tgl=s=>new Date(s).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
 function vCheckout(){
  const p=PLANS.find(x=>x.k===S.pick)||PLANS[1];
- if(S.paid)return `<div class="success"><div class="tick">✓</div><h2 style="font-size:32px">Pembayaran berhasil</h2><p>Paket <b>${p.n}</b> aktif${S.planUntil?' sampai '+esc(new Date(S.planUntil).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})):''}. Nomor pesanan ${esc(S.paid)}.</p><button class="pri" id="done">${S.after==='create'?'Lanjut buat QR':'Ke kode QR saya'}</button></div>`;
- if(S.order)return `<div class="success"><h2 style="font-size:28px">Menunggu pembayaran</h2><p>Pesanan <b>${esc(S.order)}</b>. Halaman ini otomatis berubah setelah pembayaran diterima Midtrans.</p><p class="note" id="wstat">Memeriksa status…</p><div class="row" style="justify-content:center;max-width:420px;margin:auto"><button class="sec" id="recheck">Cek sekarang</button><button class="ghost" id="cancelwait">Pilih metode lain</button></div></div>`;
+ if(S.paid)return `<div class="success"><div class="tick">✓</div><h2 style="font-size:32px">Pembayaran diterima</h2><p>Paket <b>${p.n}</b> aktif${S.planUntil?' sampai '+esc(tgl(S.planUntil)):''}. Invoice ${esc(S.paid)}.</p><div class="row" style="justify-content:center;max-width:420px;margin:auto"><a class="btn sec" href="/api/invoices/${encodeURIComponent(S.inv)}/pdf" target="_blank" rel="noopener">Cetak invoice lunas</a><button class="pri" id="done">${S.after==='create'?'Lanjut buat QR':'Ke kode QR saya'}</button></div></div>`;
+ if(S.inv){
+  const i=S.invData&&S.invData.id===S.inv?S.invData:null;
+  if(!i){loadInv();return '<p class="empty">Memuat invoice…</p>'}
+  const [st,col]=STAT[i.status]||[i.status,'var(--mute)'];
+  const pdf='/api/invoices/'+encodeURIComponent(i.id)+'/pdf';
+  return `<div class="two"><div>
+   <p class="meta"><span>${esc(i.number)}</span><span class="tag" style="background:${col};color:#fff">${esc(st)}</span></p>
+   <h2 style="font-size:32px;margin:8px 0">${rp(i.total)}</h2>
+   <p style="margin:0 0 16px;color:var(--mute)">Ditagihkan ke ${esc(i.buyer.name)} (${esc(i.buyer.email)}) · jatuh tempo ${esc(tgl(i.dueAt))}</p>
+   <div class="sum">${i.items.map(x=>`<div><span>${esc(x.name)}</span><span>${rp(x.amount)}</span></div>`).join('')}<div class="tot"><span>Total</span><span>${rp(i.total)}</span></div></div>
+   <div class="row" style="margin-top:16px"><a class="btn sec" href="${pdf}" target="_blank" rel="noopener">Lihat &amp; cetak PDF</a><a class="btn sec" href="${pdf}?download=1">Unduh PDF</a></div>
+  </div><div>
+   ${i.status==='cancelled'?`<h2 style="font-size:24px">Invoice dibatalkan</h2><p>Invoice ini lewat jatuh tempo atau sudah diganti.</p><button class="pri" id="newinv" style="width:100%">Buat invoice baru</button>`:`
+   <h2 style="font-size:24px;margin-bottom:14px">Transfer ke rekening</h2>
+   <div class="panel"><div class="sum" style="border:0;margin:0"><div><span>Bank</span><b>${esc(CFG.bank)}</b></div><div><span>No. rekening</span><b>${esc(CFG.account)}</b></div><div><span>Atas nama</span><b>${esc(CFG.holder)}</b></div><div><span>Berita transfer</span><b>${esc(i.number)}</b></div></div>
+   <button class="sec" id="copyacc" style="width:100%;margin-top:12px">Salin nomor rekening</button></div>
+   ${i.status==='unpaid'?`<label for="cnote">Catatan transfer (opsional)</label><input id="cnote" placeholder="mis. dari BCA a.n. Rina, 18 Des"><button class="pri" id="confirm" style="width:100%;margin-top:12px">Saya sudah transfer</button>`:`<p class="note" style="font-size:15px">Terima kasih. Kami sedang memeriksa transfer Anda; paket aktif otomatis setelah diverifikasi. Halaman ini memperbarui sendiri.</p>`}
+   <button class="ghost" id="newinv" style="width:100%;margin-top:8px">Ganti paket / buat invoice baru</button>`}
+  </div></div>`;
+ }
  const q=S.quote&&S.quote.plan===S.pick&&S.quote.cycle===S.cycle?S.quote:null;
  if(!q){loadQuote();return '<p class="empty">Memuat harga…</p>'}
  return `<div class="two"><div>
-  <h2 style="font-size:24px;margin-bottom:14px">Metode pembayaran</h2>
-  <div class="methods">${METHODS.map(m=>`<button data-m="${m.k}" class="${m.k===S.method?'on':''}"><span>${m.n}<br><small>${m.d}</small></span><span>${m.k===S.method?'●':'○'}</span></button>`).join('')}</div>
-  <p class="note">Setelah klik Bayar, jendela pembayaran Midtrans terbuka. Kode QRIS, nomor virtual account, atau tautan e-wallet dibuat oleh Midtrans.</p>
+  <h2 style="font-size:24px;margin-bottom:4px">Data penagihan</h2>
+  <p class="note" style="margin:0 0 4px">Nama dan email ini tercetak di invoice.</p>
+  <label for="bname">Nama / perusahaan</label><input id="bname" autocomplete="name" value="${esc(S.buyer?.name||'')}">
+  <label for="bemail">Email</label><input id="bemail" type="email" autocomplete="email" value="${esc(S.buyer?.email||'')}">
+  <p class="note">Pembayaran lewat transfer bank. Setelah invoice dibuat, Anda bisa mencetak atau mengunduhnya sebagai PDF.</p>
  </div><div>
   <h2 style="font-size:24px;margin-bottom:14px">Ringkasan</h2>
   <div class="sum"><div><span>Paket ${esc(q.name)} (${q.cycle==='m'?'bulanan':'tahunan'})</span><span>${rp(q.sub)}</span></div><div><span>PPN 11%</span><span>${rp(q.tax)}</span></div><div class="tot"><span>Total</span><span>${rp(q.total)}</span></div></div>
-  <button class="pri" id="paynow" style="width:100%;margin-top:16px">Bayar ${rp(q.total)}</button>
+  <button class="pri" id="mkinv" style="width:100%;margin-top:16px">Buat invoice ${rp(q.total)}</button>
   <button class="sec" data-go="pricing" style="width:100%;margin-top:10px">Ganti paket</button>
-  <p class="note">Pembayaran diproses aman oleh Midtrans. Paket aktif otomatis setelah pembayaran terkonfirmasi.</p>
  </div></div>`;
 }
 const api=async(path,opt={})=>{const r=await fetch(path,{credentials:'same-origin',headers:{'Content-Type':'application/json'},...opt});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j};
+let CFG={bank:'',account:'',holder:''};
 let qBusy=false;
 function loadQuote(){if(qBusy)return;qBusy=true;api('/api/quote?plan='+encodeURIComponent(S.pick)+'&cycle='+encodeURIComponent(S.cycle)).then(q=>{S.quote=q;qBusy=false;render()},e=>{qBusy=false;$('view').innerHTML='<p class="empty">Gagal memuat harga. <button class="sec" data-go="pricing">Kembali</button></p>';toast(e.message)})}
-let snapP;
-function loadSnap(){return snapP??=api('/api/config').then(c=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=c.snapUrl;s.dataset.clientKey=c.clientKey;s.onload=()=>ok(window.snap);s.onerror=()=>{snapP=null;no(new Error('Snap.js gagal dimuat'))};document.head.appendChild(s)}))}
-async function pay(btn){
- btn.disabled=true;btn.textContent='Menyiapkan pembayaran…';
- try{
-  const [o,snap]=await Promise.all([api('/api/checkout',{method:'POST',body:JSON.stringify({plan:S.pick,cycle:S.cycle,method:S.method})}),loadSnap()]);
-  const wait=()=>{S.order=o.orderId;save();render();poll()};
-  snap.pay(o.token,{onSuccess:wait,onPending:wait,onError:()=>{toast('Pembayaran gagal, silakan coba lagi');render()},onClose:()=>{toast('Jendela pembayaran ditutup');render()}});
- }catch(e){toast(e.message);render()}
+let iBusy=false,pt;
+function loadInv(){if(iBusy||!S.inv)return;iBusy=true;clearTimeout(pt);
+ api('/api/invoices/'+encodeURIComponent(S.inv)).then(i=>{iBusy=false;
+  if(i.status==='paid'&&S.view==='checkout'){S.plan=i.account.plan;S.planUntil=i.account.planUntil;S.pick=i.plan;S.paid=i.number;S.invData=null;save();render();return}
+  const changed=!S.invData||S.invData.status!==i.status;S.invData=i;S.pick=i.plan;S.cycle=i.cycle;
+  if(changed&&S.view==='checkout')render();
+  if(i.status==='unpaid'||i.status==='awaiting')pt=setTimeout(loadInv,10000);
+ },e=>{iBusy=false;if(/tidak ditemukan/.test(e.message)){S.inv=null;S.invData=null;save();render()}else pt=setTimeout(loadInv,15000)})}
+async function makeInv(btn){
+ const name=$('bname').value.trim(),email=$('bemail').value.trim();
+ if(!name||!email){toast('Isi nama dan email dulu');return}
+ btn.disabled=true;btn.textContent='Membuat invoice…';
+ try{const i=await api('/api/invoices',{method:'POST',body:JSON.stringify({plan:S.pick,cycle:S.cycle,name,email})});S.buyer={name,email};S.inv=i.id;S.invData=i;save();render();loadInv()}
+ catch(e){toast(e.message);btn.disabled=false;render()}
 }
-let pt;
-function poll(n=0){
- clearTimeout(pt);if(!S.order||S.view!=='checkout')return;
- api('/api/orders/'+encodeURIComponent(S.order)+'?refresh=1').then(o=>{
-  S.pick=o.plan;S.cycle=o.cycle;
-  if(o.status==='paid'){S.plan=o.accountPlan;S.planUntil=o.planUntil;S.paid=o.orderId;S.order=null;save();render();return}
-  if(o.status==='failed'){S.order=null;save();render();toast('Pembayaran dibatalkan atau kedaluwarsa');return}
-  const w=$('wstat');if(w)w.textContent='Status: menunggu pembayaran'+(o.paymentType?' ('+o.paymentType.replace(/_/g,' ')+')':'');
-  pt=setTimeout(()=>poll(n+1),n<40?3000:15000);
- },()=>{pt=setTimeout(()=>poll(n+1),10000)});
+async function confirmInv(btn){
+ btn.disabled=true;
+ try{S.invData=await api('/api/invoices/'+encodeURIComponent(S.inv)+'/confirm',{method:'POST',body:JSON.stringify({note:$('cnote').value})});save();render();toast('Konfirmasi terkirim');loadInv()}
+ catch(e){toast(e.message);btn.disabled=false}
 }
-
 function render(){
  header();
  $('view').innerHTML={list:vList,create:vCreate,pricing:vPricing,checkout:vCheckout}[S.view]();
@@ -290,8 +307,7 @@ V.addEventListener('click',e=>{
  if(d.type){const t=TYPES.find(x=>x.k===d.type);if(t.pro&&!isPro())return needPro('Jenis '+t.n);S.draft.type=d.type;S.draft.data={};save();render();return}
  if(d.color){S.draft.color=d.color;save();render();return}
  if(d.cyc){S.cycle=d.cyc;save();render();return}
- if(d.buy){S.pick=d.buy;S.paid=null;S.order=null;go('checkout');return}
- if(d.m){S.method=d.m;save();render();return}
+ if(d.buy){if(S.inv&&S.invData&&/unpaid|awaiting/.test(S.invData.status)&&!S.buyConfirm){S.buyConfirm=1;toast('Invoice sebelumnya akan dibatalkan. Klik lagi untuk lanjut.');return}S.buyConfirm=0;S.pick=d.buy;S.paid=null;S.inv=null;S.invData=null;go('checkout');return}
  if(d.del){const x=S.qrs.find(q=>q.id==d.del);S.undo=x;S.qrs=S.qrs.filter(q=>q.id!=d.del);save();render();toast('"'+x.name+'" dihapus');return}
  if(d.edit){const x=S.qrs.find(q=>q.id==d.edit);S.draft=JSON.parse(JSON.stringify(x));S.step=1;go('create');return}
  if(d.copy){const x=S.qrs.find(q=>q.id==d.copy);navigator.clipboard.writeText(payload(x.type,x.data)).then(()=>toast('Isi QR disalin'),()=>toast('Tidak bisa menyalin di sini'));return}
@@ -302,18 +318,19 @@ V.addEventListener('click',e=>{
   if(D.id){S.qrs=S.qrs.map(q=>q.id===D.id?D:q);toast('Perubahan disimpan')}
   else{D.id=Date.now();D.scans=0;D.date=today();S.qrs.unshift(D);toast('Kode QR dibuat')}
   S.draft=null;S.step=0;go('list');return}
- if(b.id==='paynow'){pay(b);return}
- if(b.id==='recheck'){poll();return}
- if(b.id==='cancelwait'){clearTimeout(pt);S.order=null;save();render();return}
- if(b.id==='done'){const a=S.after;S.after=null;S.paid=null;S.order=null;if(a==='create'){S.draft=null;go('create')}else go('list');return}
+ if(b.id==='mkinv'){makeInv(b);return}
+ if(b.id==='confirm'){confirmInv(b);return}
+ if(b.id==='newinv'){clearTimeout(pt);S.inv=null;S.invData=null;save();go('pricing');return}
+ if(b.id==='copyacc'){navigator.clipboard.writeText(CFG.account).then(()=>toast('Nomor rekening disalin'),()=>toast('Tidak bisa menyalin di sini'));return}
+ if(b.id==='done'){const a=S.after;S.after=null;S.paid=null;S.inv=null;S.invData=null;if(a==='create'){S.draft=null;go('create')}else go('list');return}
 });
 addEventListener('claude:export',e=>e.detail.setRows('#view',S.qrs.map(q=>({Nama:q.name,Jenis:TYPES.find(t=>t.k===q.type).n,Isi:payload(q.type,q.data),Dinamis:q.dyn?'Ya':'Tidak',Scan:q.scans,Dibuat:q.date}))));
 const boot=d=>{
  if(d&&d.qrs)S=d;
- const oid=new URLSearchParams(location.search).get('order_id');
- if(oid){history.replaceState(null,'',location.pathname);S.order=oid;S.paid=null;S.view='checkout'}
+ S.invData=null;
  render();
- api('/api/me').then(m=>{S.plan=m.plan;S.planUntil=m.planUntil;save();render();if(S.view==='checkout'&&S.order)poll()},()=>toast('Server QRCOD tidak terjangkau'));
+ api('/api/config').then(c=>{CFG=c.seller;if(S.view==='checkout')render()},()=>{});
+ api('/api/me').then(m=>{S.plan=m.plan;S.planUntil=m.planUntil;save();render();if(S.inv)loadInv()},()=>toast('Server QRCOD tidak terjangkau'));
 };
 window.claude?.hot?.snapshot(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);

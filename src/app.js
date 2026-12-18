@@ -1,19 +1,18 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import { quote } from './plans.js';
-import { mapStatus } from './midtrans.js';
+import { invoicePdf } from './invoice-pdf.js';
 
-// Pilihan metode di halaman -> kanal yang ditampilkan Snap
-export const METHODS = {
-  qris: ['other_qris'],
-  va: ['bca_va', 'bni_va', 'bri_va', 'permata_va', 'cimb_va', 'echannel'],
-  ew: ['gopay', 'shopeepay'],
-};
 const COOKIE = 'qrcod_id';
+const ADMIN_COOKIE = 'qrcod_admin';
 const ID_RE = /^[0-9a-f-]{36}$/;
+const DUE_DAYS = 3;
 
-export function createApp({ store, midtrans, clientKey, isProduction = false, publicDir, appUrl = 'http://localhost:3000', now = () => new Date() }) {
+export function createApp({ store, seller, adminPassword, publicDir, appUrl = 'http://localhost:3000', now = () => new Date() }) {
   const D = store.data;
+  D.accounts ??= {};
+  D.invoices ??= {};
+  D.seq ??= {};
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -24,20 +23,17 @@ export function createApp({ store, midtrans, clientKey, isProduction = false, pu
   app.use(express.json({ limit: '64kb' }));
 
   const secure = appUrl.startsWith('https://');
-  const cookieId = req => {
-    for (const part of (req.headers.cookie || '').split(';')) {
-      const [k, v] = part.trim().split('=');
-      if (k === COOKIE) return v;
-    }
-  };
+  const cookieOpts = { httpOnly: true, sameSite: 'lax', secure, path: '/' };
+  const cookies = req =>
+    Object.fromEntries((req.headers.cookie || '').split(';').map(p => p.trim().split('=')).filter(p => p.length === 2));
 
   // Akun anonim per browser (cookie). Ganti dengan login sungguhan bila perlu.
   function account(req, res) {
-    let id = cookieId(req);
+    let id = cookies(req)[COOKIE];
     if (!id || !ID_RE.test(id) || !D.accounts[id]) {
       id = crypto.randomUUID();
       D.accounts[id] = { id, plan: 'free', planUntil: null, createdAt: now().toISOString() };
-      res.cookie(COOKIE, id, { httpOnly: true, sameSite: 'lax', secure, maxAge: 365 * 864e5, path: '/' });
+      res.cookie(COOKIE, id, { ...cookieOpts, maxAge: 365 * 864e5 });
       store.persist();
     }
     return D.accounts[id];
@@ -46,44 +42,46 @@ export function createApp({ store, midtrans, clientKey, isProduction = false, pu
   const active = a => a.plan !== 'free' && a.planUntil && Date.parse(a.planUntil) > now().getTime();
   const me = a => (active(a) ? { plan: a.plan, planUntil: a.planUntil } : { plan: 'free', planUntil: null });
 
-  function activate(order) {
-    const a = D.accounts[order.accountId];
-    if (!a) return;
-    // Perpanjang paket yang sama; paket berbeda mulai dari sekarang.
-    const until = new Date(active(a) && a.plan === order.plan ? a.planUntil : now());
-    until.setMonth(until.getMonth() + order.months);
-    a.plan = order.plan;
-    a.planUntil = until.toISOString();
-    a.lastOrderId = order.id;
-    order.appliedAt = now().toISOString();
+  function activate(inv) {
+    const a = D.accounts[inv.accountId];
+    if (!a || inv.appliedAt) return;
+    const until = new Date(active(a) && a.plan === inv.plan ? a.planUntil : now());
+    until.setMonth(until.getMonth() + inv.months);
+    Object.assign(a, { plan: inv.plan, planUntil: until.toISOString(), lastInvoiceId: inv.id });
+    inv.appliedAt = now().toISOString();
   }
 
-  function apply(order, n) {
-    const status = mapStatus(n);
-    if (!status) return;
-    if (Math.round(Number(n.gross_amount)) !== order.total) {
-      order.flag = 'amount_mismatch';
-      console.warn(`[midtrans] jumlah tidak cocok untuk ${order.id}: ${n.gross_amount} != ${order.total}`);
-      return;
-    }
-    if (order.status === 'paid' && status !== 'refunded') return; // jangan turunkan status lunas
-    order.status = status;
-    order.midtransStatus = n.transaction_status;
-    order.paymentType = n.payment_type ?? order.paymentType ?? null;
-    order.updatedAt = now().toISOString();
-    if (status === 'paid' && !order.appliedAt) activate(order);
-    if (status === 'refunded') {
-      const a = D.accounts[order.accountId];
-      if (a && a.lastOrderId === order.id) Object.assign(a, { plan: 'free', planUntil: null });
-    }
+  // Invoice yang lewat jatuh tempo dan belum dibayar otomatis batal.
+  function refresh(inv) {
+    if (inv.status === 'unpaid' && Date.parse(inv.dueAt) < now().getTime()) inv.status = 'cancelled';
+    return inv;
   }
 
+  const pub = inv => {
+    refresh(inv);
+    const { accountId, appliedAt, ...rest } = inv;
+    return rest;
+  };
+
+  function nextNumber() {
+    const d = now();
+    const ym = `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+    D.seq[ym] = (D.seq[ym] || 0) + 1;
+    return `INV/QRCOD/${ym}/${String(D.seq[ym]).padStart(4, '0')}`;
+  }
+
+  const findInv = id => (typeof id === 'string' && Object.hasOwn(D.invoices, id) ? D.invoices[id] : null);
+
+  // ---- Admin ----
+  const adminTokens = new Set();
+  const fails = new Map(); // ip -> {n, until}
+  const isAdmin = req => adminTokens.has(cookies(req)[ADMIN_COOKIE]);
+  const needAdmin = (req, res, next) => (isAdmin(req) ? next() : res.status(401).json({ error: 'Perlu login admin' }));
+  const hash = s => crypto.createHash('sha256').update(String(s)).digest();
+
+  // ---- Endpoint publik ----
   app.get('/api/config', (req, res) =>
-    res.json({
-      clientKey,
-      isProduction,
-      snapUrl: (isProduction ? 'https://app.midtrans.com' : 'https://app.sandbox.midtrans.com') + '/snap/snap.js',
-    }),
+    res.json({ seller: { name: seller.name, bank: seller.bank, account: seller.account, holder: seller.holder }, dueDays: DUE_DAYS }),
   );
 
   app.get('/api/me', (req, res) => res.json(me(account(req, res))));
@@ -94,71 +92,126 @@ export function createApp({ store, midtrans, clientKey, isProduction = false, pu
     res.json(q);
   });
 
-  app.post('/api/checkout', async (req, res) => {
+  app.post('/api/invoices', async (req, res) => {
     const a = account(req, res);
-    const { plan, cycle, method = 'qris' } = req.body ?? {};
+    const { plan, cycle, name, email } = req.body ?? {};
     const q = quote(plan, cycle);
-    if (!q || !Object.hasOwn(METHODS, method)) return res.status(400).json({ error: 'Permintaan tidak valid' });
+    const nm = typeof name === 'string' ? name.trim().slice(0, 80) : '';
+    const em = typeof email === 'string' ? email.trim().slice(0, 120) : '';
+    if (!q) return res.status(400).json({ error: 'Paket tidak valid' });
+    if (!nm || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return res.status(400).json({ error: 'Isi nama dan email yang valid' });
 
-    const id = `QRCOD-${Date.now().toString(36)}-${crypto.randomBytes(4).toString('hex')}`.toUpperCase();
-    const order = { id, accountId: a.id, plan, cycle, months: q.months, total: q.total, method, status: 'pending', createdAt: now().toISOString() };
-    D.orders[id] = order;
-    try {
-      const snap = await midtrans.createSnap({
-        transaction_details: { order_id: id, gross_amount: q.total },
-        item_details: [
-          { id: `${plan}-${cycle}`, name: `QRCOD ${q.name} ${q.months} bulan`, price: q.sub, quantity: 1 },
-          { id: 'ppn', name: 'PPN 11%', price: q.tax, quantity: 1 },
-        ],
-        enabled_payments: METHODS[method],
-        callbacks: { finish: appUrl.replace(/\/$/, '') + '/' },
-        expiry: { unit: 'minutes', duration: 60 },
-      });
-      order.snapToken = snap.token;
-      await store.persist();
-      res.json({ orderId: id, token: snap.token, redirectUrl: snap.redirect_url, total: q.total });
-    } catch (e) {
-      order.status = 'failed';
-      order.error = e.message;
-      await store.persist();
-      console.error('[checkout]', e.message);
-      res.status(502).json({ error: 'Gagal membuat transaksi Midtrans' });
-    }
+    // Satu invoice terbuka per akun: batalkan yang lama.
+    for (const i of Object.values(D.invoices)) if (i.accountId === a.id && i.status === 'unpaid') i.status = 'cancelled';
+
+    const created = now();
+    const inv = {
+      id: crypto.randomBytes(12).toString('hex'),
+      number: nextNumber(),
+      accountId: a.id,
+      plan, cycle, months: q.months,
+      buyer: { name: nm, email: em },
+      items: [
+        { name: `Paket QRCOD ${q.name} (${q.months} bulan)`, amount: q.sub },
+        { name: 'PPN 11%', amount: q.tax },
+      ],
+      total: q.total,
+      status: 'unpaid',
+      createdAt: created.toISOString(),
+      dueAt: new Date(created.getTime() + DUE_DAYS * 864e5).toISOString(),
+    };
+    D.invoices[inv.id] = inv;
+    await store.persist();
+    res.status(201).json(pub(inv));
   });
 
-  // Notification URL di dashboard Midtrans: https://domain-anda/api/midtrans/notification
-  app.post('/api/midtrans/notification', async (req, res) => {
-    const n = req.body;
-    if (!midtrans.verify(n)) return res.status(403).json({ error: 'invalid signature' });
-    const order = D.orders[n.order_id];
-    if (!order) return res.json({ ok: true, ignored: true }); // mis. notifikasi uji dari dashboard
-    apply(order, n);
+  app.get('/api/invoices', (req, res) => {
+    const a = account(req, res);
+    res.json(Object.values(D.invoices).filter(i => i.accountId === a.id).map(pub).reverse());
+  });
+
+  const ownInv = (req, res) => {
+    const a = account(req, res);
+    const inv = findInv(req.params.id);
+    return inv && (inv.accountId === a.id || isAdmin(req)) ? inv : null;
+  };
+
+  app.get('/api/invoices/:id', (req, res) => {
+    const inv = ownInv(req, res);
+    if (!inv) return res.status(404).json({ error: 'Invoice tidak ditemukan' });
+    res.json({ ...pub(inv), account: me(D.accounts[inv.accountId]) });
+  });
+
+  app.get('/api/invoices/:id/pdf', (req, res) => {
+    const inv = ownInv(req, res);
+    if (!inv) return res.status(404).json({ error: 'Invoice tidak ditemukan' });
+    refresh(inv);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `${req.query.download ? 'attachment' : 'inline'}; filename="${inv.number.replace(/\//g, '-')}.pdf"`,
+    });
+    invoicePdf(inv, seller).pipe(res);
+  });
+
+  // Pembeli menandai "sudah transfer"; admin yang memverifikasi.
+  app.post('/api/invoices/:id/confirm', async (req, res) => {
+    const inv = ownInv(req, res);
+    if (!inv) return res.status(404).json({ error: 'Invoice tidak ditemukan' });
+    refresh(inv);
+    if (inv.status !== 'unpaid') return res.status(409).json({ error: 'Invoice ini tidak menunggu pembayaran' });
+    const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 200) : '';
+    Object.assign(inv, { status: 'awaiting', confirmNote: note, confirmedAt: now().toISOString() });
     await store.persist();
+    res.json(pub(inv));
+  });
+
+  // ---- Endpoint admin ----
+  app.post('/api/admin/login', (req, res) => {
+    if (!adminPassword) return res.status(503).json({ error: 'ADMIN_PASSWORD belum diatur di .env' });
+    const ip = req.ip;
+    const f = fails.get(ip);
+    if (f && f.n >= 5 && f.until > Date.now()) return res.status(429).json({ error: 'Terlalu banyak percobaan. Coba lagi 15 menit lagi.' });
+    if (!crypto.timingSafeEqual(hash(req.body?.password ?? ''), hash(adminPassword))) {
+      const n = (f && f.until > Date.now() ? f.n : 0) + 1;
+      fails.set(ip, { n, until: Date.now() + 15 * 60e3 });
+      return res.status(401).json({ error: 'Kata sandi salah' });
+    }
+    fails.delete(ip);
+    const t = crypto.randomBytes(24).toString('hex');
+    adminTokens.add(t);
+    res.cookie(ADMIN_COOKIE, t, { ...cookieOpts, sameSite: 'strict', maxAge: 12 * 3600e3 });
     res.json({ ok: true });
   });
 
-  app.get('/api/orders/:id', async (req, res) => {
-    const a = account(req, res);
-    const o = Object.hasOwn(D.orders, req.params.id) ? D.orders[req.params.id] : null;
-    if (!o || o.accountId !== a.id) return res.status(404).json({ error: 'Pesanan tidak ditemukan' });
-    // Cadangan bila webhook belum sampai (mis. saat uji di localhost): tanya Midtrans langsung, maks. tiap 5 detik.
-    if (req.query.refresh && o.status === 'pending' && o.snapToken) {
-      const last = o.checkedAt ? Date.parse(o.checkedAt) : 0;
-      if (now().getTime() - last >= 5000) {
-        o.checkedAt = now().toISOString();
-        try {
-          apply(o, await midtrans.status(o.id));
-        } catch (e) {
-          if (e.status !== 404) console.warn('[status]', e.message);
-        }
-        await store.persist();
-      }
-    }
-    const m = me(D.accounts[o.accountId]);
-    res.json({ orderId: o.id, status: o.status, plan: o.plan, cycle: o.cycle, total: o.total, paymentType: o.paymentType ?? null, accountPlan: m.plan, planUntil: m.planUntil });
+  app.post('/api/admin/logout', (req, res) => {
+    adminTokens.delete(cookies(req)[ADMIN_COOKIE]);
+    res.clearCookie(ADMIN_COOKIE, { path: '/' });
+    res.json({ ok: true });
   });
 
-  if (publicDir) app.use(express.static(publicDir));
+  app.get('/api/admin/invoices', needAdmin, (req, res) => {
+    const list = Object.values(D.invoices).map(i => ({ ...pub(i), accountPlan: me(D.accounts[i.accountId]).plan }));
+    list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    res.json(list);
+  });
+
+  app.post('/api/admin/invoices/:id/:action', needAdmin, async (req, res) => {
+    const inv = findInv(req.params.id);
+    if (!inv) return res.status(404).json({ error: 'Invoice tidak ditemukan' });
+    const { action } = req.params;
+    if (action === 'paid') {
+      if (inv.status === 'paid') return res.json(pub(inv));
+      Object.assign(inv, { status: 'paid', paidAt: now().toISOString() });
+      activate(inv);
+    } else if (action === 'cancel') {
+      if (inv.status === 'paid') return res.status(409).json({ error: 'Invoice lunas tidak bisa dibatalkan' });
+      inv.status = 'cancelled';
+    } else return res.status(400).json({ error: 'Aksi tidak dikenal' });
+    await store.persist();
+    res.json(pub(inv));
+  });
+
+  if (publicDir) app.use(express.static(publicDir, { extensions: ['html'] }));
 
   app.use((err, req, res, next) => {
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON tidak valid' });

@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QRCOD dashboard</title>
+<meta name="claude:search" content="Dashboard pembuat kode QR bermerek QRCOD: daftar kode QR saya, buat QR baru dalam tiga langkah, lalu upgrade ke paket Pro atau Bisnis lewat halaman pembayaran QRIS, virtual account, atau e-wallet lewat Midtrans. Tampilan biru terang dengan kartu QR putih, mirip aplikasi SaaS generator QR.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#0c1020);--card:light-dark(#fff,#151b30);--ink:light-dark(#0d1330,#eef1ff);--mute:light-dark(#5b6382,#a2a9c7);--line:light-dark(#e2e6f2,#263052);--blue:#1f4fff;--blue2:light-dark(#e8edff,#1b2550);--acc:#ffd23f;--ok:#14a866;--bad:#e5484d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.logo{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--blue);color:#fff}.sec{background:var(--blue2);color:var(--ink)}.ghost{background:none;color:var(--mute)}
+.gold{background:var(--acc);color:#14110a}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card)}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+header{background:var(--blue);color:#fff}
+.bar{max-width:1240px;margin:auto;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.logo{font-size:26px;font-weight:700;display:flex;gap:8px;align-items:center;margin-right:auto}
+.logo i{width:28px;height:28px;background:#fff;border-radius:6px;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:4px}
+.logo i b{background:var(--blue);border-radius:1px}.logo i b:nth-child(2n){background:none}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;color:#cfd9ff}nav button.on{background:rgba(255,255,255,.16);color:#fff}
+.plan{font-size:13px;background:rgba(255,255,255,.16);padding:6px 10px;border-radius:99px}
+.hero{background:var(--blue);color:#fff;padding:8px 16px 56px}
+.hero>div{max-width:1240px;margin:auto;display:flex;gap:24px;flex-wrap:wrap;align-items:flex-end;justify-content:space-between}
+.hero h1{font-size:clamp(32px,5vw,48px)}.hero p{margin:8px 0 0;color:#cfd9ff;max-width:60ch}
+.stats{display:flex;gap:28px;flex-wrap:wrap}.stats b{display:block;font:700 32px "Space Grotesk",sans-serif}.stats span{font-size:13px;color:#cfd9ff}
+main{max-width:1240px;margin:-36px auto 40px;padding:0 16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}.tools input{flex:1 1 220px}.tools select{flex:0 1 180px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:16px}
+.qr{border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;background:var(--card)}
+.qr .img{background:#fff;border-radius:10px;padding:12px;display:grid;place-items:center;aspect-ratio:1}
+.qr .img svg{width:100%;height:100%}
+.qr h3{font-size:18px}.meta{font-size:13px;color:var(--mute);display:flex;gap:10px;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--blue2)}
+.tag.dyn{background:var(--acc);color:#14110a}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1}
+.empty{text-align:center;padding:48px 16px;color:var(--mute)}
+.steps{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+.steps span{flex:1 1 120px;padding:10px;border-radius:10px;background:var(--blue2);font-size:14px;font-weight:600;color:var(--mute)}
+.steps span.on{background:var(--blue);color:#fff}
+.types{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:10px}
+.types button{background:var(--blue2);color:var(--ink);height:auto;padding:16px;text-align:left;display:flex;flex-direction:column;gap:4px;border:2px solid transparent}
+.types button.on{border-color:var(--blue)}.types small{font-weight:400;color:var(--mute);font-size:13px}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.preview{background:#fff;border-radius:14px;padding:20px;max-width:320px;margin:auto;text-align:center;color:#111}
+.preview svg{width:100%}.frame{margin-top:8px;font:700 18px "Space Grotesk",sans-serif;padding:8px;border-radius:8px;color:#fff}
+.sw{display:flex;gap:8px;flex-wrap:wrap}.sw button{width:44px;padding:0;border:3px solid transparent}.sw button.on{border-color:var(--ink)}
+.toggle{display:flex;gap:12px;align-items:center;padding:12px;border-radius:12px;background:var(--blue2);margin-top:16px}
+.toggle input{width:22px;min-height:22px}.toggle label{margin:0}
+.nav2{display:flex;justify-content:space-between;margin-top:24px;gap:8px}
+.prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}
+.price{border:2px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:10px}
+.price.best{border-color:var(--blue)}.price h3{font-size:22px}
+.amt{font:700 34px "Space Grotesk",sans-serif}.amt small{font:400 14px Inter,sans-serif;color:var(--mute)}
+.price ul{padding-left:18px;margin:0;flex:1}.price li{margin:4px 0}
+.cycle{display:inline-flex;background:var(--blue2);border-radius:12px;padding:4px;margin:12px 0 20px}
+.cycle button{background:none;color:var(--mute)}.cycle button.on{background:var(--card);color:var(--ink)}
+.methods{display:grid;gap:10px}
+.methods button{display:flex;justify-content:space-between;align-items:center;background:var(--blue2);color:var(--ink);border:2px solid transparent;text-align:left;padding:12px 16px;height:auto}
+.methods button.on{border-color:var(--blue)}.methods small{color:var(--mute);font-weight:400}
+.sum{border-top:1px solid var(--line);margin-top:8px}.sum div{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.sum .tot{font-weight:700;font-size:18px}
+.demo{background:var(--acc);color:#14110a;font-size:13px;font-weight:600;padding:6px 10px;border-radius:8px;display:inline-block}
+.pay{text-align:center}.pay .code{background:#fff;border-radius:12px;padding:14px;width:min(240px,100%);margin:12px auto}
+.va{font:700 24px "Space Grotesk",sans-serif;letter-spacing:.04em;padding:14px;background:var(--blue2);border-radius:10px;margin:12px 0}
+.timer{font-weight:700;color:var(--bad)}
+.success{text-align:center;padding:24px}.success .tick{width:72px;height:72px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;margin:0 auto 16px;font-size:40px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+.lock{font-size:12px;background:var(--acc);color:#14110a;padding:1px 6px;border-radius:6px;margin-left:4px}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="logo"><i><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i>QRCOD</div>
+  <nav id="nav">
+    <button data-v="list">Kode QR saya</button>
+    <button data-v="create">+ Buat QR</button>
+    <button data-v="pricing">Paket &amp; harga</button>
+  </nav>
+  <span class="plan" id="planBadge">Gratis</span>
+</div></header>
+<section class="hero"><div>
+  <div><h1 id="heroT">Kode QR saya</h1><p id="heroP">Semua kode QR Anda di satu tempat. Buat, ubah, dan upgrade ke Pro kapan saja.</p></div>
+  <div class="stats" id="stats"></div>
+</div></section>
+<main><div class="panel" id="view"></div></main>
+<div class="toast" id="toast" role="status"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{
+const TYPES=[
+ {k:'url',n:'Website / URL',d:'Buka tautan',f:[['url','Alamat web','https://tokoanda.id']]},
+ {k:'wa',n:'WhatsApp',d:'Chat langsung',f:[['phone','Nomor WA (62...)','6281234567890'],['msg','Pesan awal','Halo, saya mau pesan']]},
+ {k:'wifi',n:'WiFi',d:'Sambung otomatis',f:[['ssid','Nama WiFi','Kafe_Senja'],['pw','Sandi WiFi','kopienak123']]},
+ {k:'text',n:'Teks',d:'Pesan singkat',f:[['text','Isi teks','Terima kasih sudah berbelanja!']]},
+ {k:'email',n:'Email',d:'Kirim email',f:[['to','Alamat email','halo@tokoanda.id'],['sub','Subjek','Pertanyaan produk']]},
+ {k:'vcard',n:'Kartu nama',d:'Simpan kontak',f:[['name','Nama','Rina Pratama'],['tel','Telepon','081234567890'],['org','Perusahaan','Toko Anda']]},
+ {k:'pdf',n:'PDF / Menu',d:'Dokumen online',pro:1,f:[['url','Tautan file','https://tokoanda.id/menu.pdf']]},
+ {k:'pay',n:'Pembayaran',d:'Link bayar toko',pro:1,f:[['url','Link pembayaran','https://tokoanda.id/bayar']]}
+];
+const PLANS=[
+ {k:'free',n:'Gratis',m:0,y:0,f:['5 kode QR statis','Unduh PNG','Kode tetap aktif selamanya']},
+ {k:'pro',n:'Pro',m:49000,y:39000,best:1,f:['QR tanpa batas','QR dinamis (ubah link kapan saja)','Statistik pemindaian','Logo & bingkai kustom','Jenis PDF & Pembayaran']},
+ {k:'biz',n:'Bisnis',m:149000,y:119000,f:['Semua fitur Pro','5 anggota tim','Domain pendek sendiri','Ekspor laporan','Dukungan prioritas']}
+];
+const METHODS=[
+ {k:'qris',n:'QRIS',d:'Semua e-wallet & m-banking'},
+ {k:'va',n:'Virtual account',d:'BCA, BNI, BRI, Mandiri'},
+ {k:'ew',n:'E-wallet',d:'GoPay, ShopeePay'}
+];
+const COLORS=['#0d1330','#1f4fff','#e5484d','#14a866','#8a4b00','#6b2bd9'];
+const FREE_LIMIT=5;
+const rp=n=>'Rp'+n.toLocaleString('id-ID');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const today=()=>{const d=new Date();return d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})};
+
+const seed=()=>({plan:'free',view:'list',q:'',ft:'all',qrs:[
+ {id:1,name:'Menu Kafe Senja',type:'url',data:{url:'https://kafesenja.id/menu'},color:'#0d1330',frame:'Scan menu',dyn:0,scans:312,date:'2 Des 2026'},
+ {id:2,name:'Chat pesanan',type:'wa',data:{phone:'6281234567890',msg:'Halo, saya mau pesan'},color:'#14a866',frame:'Chat kami',dyn:0,scans:128,date:'10 Des 2026'},
+ {id:3,name:'WiFi tamu',type:'wifi',data:{ssid:'Kafe_Senja',pw:'kopienak123'},color:'#1f4fff',frame:'',dyn:0,scans:57,date:'14 Des 2026'}
+],draft:null,step:0,cycle:'m',pick:'pro',method:'qris',paid:null,after:null});
+
+let S;
+try{S=JSON.parse(localStorage.getItem('qrcod'))||seed()}catch(e){S=seed()}
+const save=()=>{try{localStorage.setItem('qrcod',JSON.stringify(S))}catch(e){}};
+const isPro=()=>S.plan!=='free';
+
+function payload(t,d){
+ switch(t){
+  case 'wa':return 'https://wa.me/'+(d.phone||'').replace(/\D/g,'')+'?text='+encodeURIComponent(d.msg||'');
+  case 'wifi':return 'WIFI:T:WPA;S:'+(d.ssid||'')+';P:'+(d.pw||'')+';;';
+  case 'email':return 'mailto:'+(d.to||'')+'?subject='+encodeURIComponent(d.sub||'');
+  case 'vcard':return 'BEGIN:VCARD\nVERSION:3.0\nFN:'+(d.name||'')+'\nTEL:'+(d.tel||'')+'\nORG:'+(d.org||'')+'\nEND:VCARD';
+  case 'text':return d.text||' ';
+  default:return d.url||'https://qrcod.id';
+ }
+}
+function qrSvg(text,color){
+ if(!window.qrcode)return '<svg viewBox="0 0 10 10"><text x="5" y="5.5" font-size="1" text-anchor="middle">QR</text></svg>';
+ const q=qrcode(0,'M');q.addData(unescape(encodeURIComponent(text)));q.make();
+ const n=q.getModuleCount();let p='';
+ for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))p+='M'+c+' '+r+'h1v1h-1z';
+ return `<svg viewBox="-2 -2 ${n+4} ${n+4}" shape-rendering="crispEdges" role="img" aria-label="Kode QR"><rect x="-2" y="-2" width="${n+4}" height="${n+4}" fill="#fff"/><path d="${p}" fill="${esc(color)}"/></svg>`;
+}
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2400)};
+
+function go(v){S.view=v;if(v==='create'&&!S.draft)newDraft();save();render();scrollTo({top:0})}
+function newDraft(){
+ if(!isPro()&&S.qrs.length>=FREE_LIMIT){S.after='create';S.view='pricing';toast('Batas paket Gratis 5 QR. Upgrade untuk lanjut.');return}
+ S.draft={name:'',type:'url',data:{},color:COLORS[0],frame:'Scan saya',dyn:0};S.step=0;
+}
+function needPro(reason){S.after=S.view;S.view='pricing';save();render();toast(reason+' — tersedia di paket Pro.')}
+
+function header(){
+ const H={list:['Kode QR saya','Semua kode QR Anda di satu tempat. Buat, ubah, dan upgrade ke Pro kapan saja.'],
+  create:['Buat kode QR','Tiga langkah: pilih jenis, isi konten, atur desain.'],
+  pricing:['Pilih paket','Mulai gratis. Upgrade saat butuh QR dinamis dan statistik.'],
+  checkout:['Pembayaran','Selesaikan pembayaran untuk mengaktifkan paket Anda.']};
+ $('heroT').textContent=H[S.view][0];$('heroP').textContent=H[S.view][1];
+ const tot=S.qrs.reduce((a,q)=>a+q.scans,0);
+ $('stats').innerHTML=`<div><b>${S.qrs.length}${isPro()?'':'/'+FREE_LIMIT}</b><span>Kode QR</span></div><div><b>${tot.toLocaleString('id-ID')}</b><span>Total scan</span></div><div><b>${S.qrs.filter(q=>q.dyn).length}</b><span>QR dinamis</span></div>`;
+ $('planBadge').textContent='Paket '+PLANS.find(p=>p.k===S.plan).n+(isPro()&&S.planUntil?' · s/d '+new Date(S.planUntil).toLocaleDateString('id-ID'):'');
+ document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view||(S.view==='checkout'&&b.dataset.v==='pricing')));
+}
+
+function vList(){
+ const q=S.q.toLowerCase();
+ const list=S.qrs.filter(x=>(S.ft==='all'||x.type===S.ft)&&x.name.toLowerCase().includes(q));
+ const opts=['<option value="all">Semua jenis</option>',...TYPES.map(t=>`<option value="${t.k}"${S.ft===t.k?' selected':''}>${t.n}</option>`)].join('');
+ return `<div class="tools"><input id="q" placeholder="Cari kode QR…" value="${esc(S.q)}" aria-label="Cari"><select id="ft" aria-label="Filter jenis">${opts}</select><button class="pri" data-go="create">+ Buat QR baru</button></div>
+ ${list.length?`<div class="grid">${list.map(x=>{const t=TYPES.find(t=>t.k===x.type);return `<article class="qr">
+  <div class="img">${qrSvg(payload(x.type,x.data),x.color)}</div>
+  <h3>${esc(x.name)}</h3>
+  <div class="meta"><span class="tag">${t.n}</span>${x.dyn?'<span class="tag dyn">Dinamis</span>':''}<span>${isPro()?x.scans.toLocaleString('id-ID')+' scan':'Statistik <span class="lock">Pro</span>'}</span><span>${esc(x.date)}</span></div>
+  <div class="row"><button class="sec" data-copy="${x.id}">Salin isi</button><button class="sec" data-edit="${x.id}">Ubah</button><button class="ghost" data-del="${x.id}" aria-label="Hapus ${esc(x.name)}">Hapus</button></div>
+ </article>`}).join('')}</div>`:`<div class="empty"><p>Belum ada kode QR yang cocok.</p><button class="pri" data-go="create">Buat QR pertama</button></div>`}
+ ${isPro()?'':`<p class="note">Paket Gratis: ${S.qrs.length} dari ${FREE_LIMIT} QR terpakai. Kode QR statis tetap aktif walau Anda tidak upgrade. <button class="ghost" data-go="pricing" style="min-height:0;padding:0;color:var(--blue)">Lihat paket Pro →</button></p>`}`;
+}
+
+function vCreate(){
+ const D=S.draft,t=TYPES.find(t=>t.k===D.type);
+ const steps=['1. Jenis','2. Konten','3. Desain'].map((s,i)=>`<span class="${i===S.step?'on':''}">${s}</span>`).join('');
+ let body='';
+ if(S.step===0)body=`<h2 style="font-size:24px;margin-bottom:14px">Pilih jenis QR</h2><div class="types">${TYPES.map(x=>`<button data-type="${x.k}" class="${x.k===D.type?'on':''}">${x.n}${x.pro&&!isPro()?' <span class="lock">Pro</span>':''}<small>${x.d}</small></button>`).join('')}</div>`;
+ if(S.step===1)body=`<div class="two"><div><h2 style="font-size:24px">Isi konten ${t.n}</h2>
+  <label for="f_name">Nama QR (untuk Anda)</label><input id="f_name" data-k="name" placeholder="mis. ${esc(t.n)} toko" value="${esc(D.name)}">
+  ${t.f.map(([k,l,p])=>`<label for="f_${k}">${l}</label><input id="f_${k}" data-d="${k}" placeholder="${esc(p)}" value="${esc(D.data[k]||'')}">`).join('')}
+  </div><div>${prev()}</div></div>`;
+ if(S.step===2)body=`<div class="two"><div><h2 style="font-size:24px">Desain</h2>
+  <label>Warna</label><div class="sw">${COLORS.map(c=>`<button data-color="${c}" class="${c===D.color?'on':''}" style="background:${c}" aria-label="Warna ${c}"></button>`).join('')}</div>
+  <label for="f_frame">Teks bingkai</label><input id="f_frame" data-k="frame" value="${esc(D.frame)}" placeholder="Scan saya">
+  <div class="toggle"><input type="checkbox" id="f_dyn" ${D.dyn?'checked':''}><div><label for="f_dyn">QR dinamis ${isPro()?'':'<span class="lock">Pro</span>'}</label><small style="color:var(--mute)">Ubah tujuan link tanpa cetak ulang, plus statistik scan.</small></div></div>
+  </div><div>${prev()}</div></div>`;
+ return `<div class="steps">${steps}</div>${body}
+ <div class="nav2"><button class="ghost" id="back">${S.step?'← Kembali':'Batal'}</button><button class="pri" id="next">${S.step<2?'Lanjut →':(D.id?'Simpan perubahan':'Simpan QR')}</button></div>`;
+}
+function prev(){const D=S.draft;return `<div class="preview" id="prev">${qrSvg(payload(D.type,D.data),D.color)}${D.frame?`<div class="frame" style="background:${esc(D.color)}">${esc(D.frame)}</div>`:''}</div>`}
+
+function vPricing(){
+ return `<div style="text-align:center"><div class="cycle"><button data-cyc="m" class="${S.cycle==='m'?'on':''}">Bulanan</button><button data-cyc="y" class="${S.cycle==='y'?'on':''}">Tahunan (hemat 20%)</button></div></div>
+ <div class="prices">${PLANS.map(p=>{const a=S.cycle==='m'?p.m:p.y,cur=S.plan===p.k;return `<div class="price ${p.best?'best':''}">
+  ${p.best?'<span class="tag dyn" style="align-self:flex-start">Paling populer</span>':''}<h3>${p.n}</h3>
+  <div class="amt">${a?rp(a):'Rp0'}<small> /bulan</small></div>${a&&S.cycle==='y'?`<small style="color:var(--mute)">Ditagih ${rp(a*12)} per tahun</small>`:''}
+  <ul>${p.f.map(f=>`<li>${f}</li>`).join('')}</ul>
+  ${cur?'<button class="sec" disabled>Paket Anda saat ini</button>':p.k==='free'?'<button class="sec" data-go="list">Tetap gratis</button>':`<button class="${p.best?'pri':'sec'}" data-buy="${p.k}">Pilih ${p.n} →</button>`}
+ </div>`}).join('')}</div>
+ <p class="note">Batalkan kapan saja. Kode QR statis yang sudah dibuat tidak dimatikan saat paket berakhir.</p>`;
+}
+
+function vCheckout(){
+ const p=PLANS.find(x=>x.k===S.pick)||PLANS[1];
+ if(S.paid)return `<div class="success"><div class="tick">✓</div><h2 style="font-size:32px">Pembayaran berhasil</h2><p>Paket <b>${p.n}</b> aktif${S.planUntil?' sampai '+esc(new Date(S.planUntil).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})):''}. Nomor pesanan ${esc(S.paid)}.</p><button class="pri" id="done">${S.after==='create'?'Lanjut buat QR':'Ke kode QR saya'}</button></div>`;
+ if(S.order)return `<div class="success"><h2 style="font-size:28px">Menunggu pembayaran</h2><p>Pesanan <b>${esc(S.order)}</b>. Halaman ini otomatis berubah setelah pembayaran diterima Midtrans.</p><p class="note" id="wstat">Memeriksa status…</p><div class="row" style="justify-content:center;max-width:420px;margin:auto"><button class="sec" id="recheck">Cek sekarang</button><button class="ghost" id="cancelwait">Pilih metode lain</button></div></div>`;
+ const q=S.quote&&S.quote.plan===S.pick&&S.quote.cycle===S.cycle?S.quote:null;
+ if(!q){loadQuote();return '<p class="empty">Memuat harga…</p>'}
+ return `<div class="two"><div>
+  <h2 style="font-size:24px;margin-bottom:14px">Metode pembayaran</h2>
+  <div class="methods">${METHODS.map(m=>`<button data-m="${m.k}" class="${m.k===S.method?'on':''}"><span>${m.n}<br><small>${m.d}</small></span><span>${m.k===S.method?'●':'○'}</span></button>`).join('')}</div>
+  <p class="note">Setelah klik Bayar, jendela pembayaran Midtrans terbuka. Kode QRIS, nomor virtual account, atau tautan e-wallet dibuat oleh Midtrans.</p>
+ </div><div>
+  <h2 style="font-size:24px;margin-bottom:14px">Ringkasan</h2>
+  <div class="sum"><div><span>Paket ${esc(q.name)} (${q.cycle==='m'?'bulanan':'tahunan'})</span><span>${rp(q.sub)}</span></div><div><span>PPN 11%</span><span>${rp(q.tax)}</span></div><div class="tot"><span>Total</span><span>${rp(q.total)}</span></div></div>
+  <button class="pri" id="paynow" style="width:100%;margin-top:16px">Bayar ${rp(q.total)}</button>
+  <button class="sec" data-go="pricing" style="width:100%;margin-top:10px">Ganti paket</button>
+  <p class="note">Pembayaran diproses aman oleh Midtrans. Paket aktif otomatis setelah pembayaran terkonfirmasi.</p>
+ </div></div>`;
+}
+const api=async(path,opt={})=>{const r=await fetch(path,{credentials:'same-origin',headers:{'Content-Type':'application/json'},...opt});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j};
+let qBusy=false;
+function loadQuote(){if(qBusy)return;qBusy=true;api('/api/quote?plan='+encodeURIComponent(S.pick)+'&cycle='+encodeURIComponent(S.cycle)).then(q=>{S.quote=q;qBusy=false;render()},e=>{qBusy=false;$('view').innerHTML='<p class="empty">Gagal memuat harga. <button class="sec" data-go="pricing">Kembali</button></p>';toast(e.message)})}
+let snapP;
+function loadSnap(){return snapP??=api('/api/config').then(c=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=c.snapUrl;s.dataset.clientKey=c.clientKey;s.onload=()=>ok(window.snap);s.onerror=()=>{snapP=null;no(new Error('Snap.js gagal dimuat'))};document.head.appendChild(s)}))}
+async function pay(btn){
+ btn.disabled=true;btn.textContent='Menyiapkan pembayaran…';
+ try{
+  const [o,snap]=await Promise.all([api('/api/checkout',{method:'POST',body:JSON.stringify({plan:S.pick,cycle:S.cycle,method:S.method})}),loadSnap()]);
+  const wait=()=>{S.order=o.orderId;save();render();poll()};
+  snap.pay(o.token,{onSuccess:wait,onPending:wait,onError:()=>{toast('Pembayaran gagal, silakan coba lagi');render()},onClose:()=>{toast('Jendela pembayaran ditutup');render()}});
+ }catch(e){toast(e.message);render()}
+}
+let pt;
+function poll(n=0){
+ clearTimeout(pt);if(!S.order||S.view!=='checkout')return;
+ api('/api/orders/'+encodeURIComponent(S.order)+'?refresh=1').then(o=>{
+  S.pick=o.plan;S.cycle=o.cycle;
+  if(o.status==='paid'){S.plan=o.accountPlan;S.planUntil=o.planUntil;S.paid=o.orderId;S.order=null;save();render();return}
+  if(o.status==='failed'){S.order=null;save();render();toast('Pembayaran dibatalkan atau kedaluwarsa');return}
+  const w=$('wstat');if(w)w.textContent='Status: menunggu pembayaran'+(o.paymentType?' ('+o.paymentType.replace(/_/g,' ')+')':'');
+  pt=setTimeout(()=>poll(n+1),n<40?3000:15000);
+ },()=>{pt=setTimeout(()=>poll(n+1),10000)});
+}
+
+function render(){
+ header();
+ $('view').innerHTML={list:vList,create:vCreate,pricing:vPricing,checkout:vCheckout}[S.view]();
+}
+
+function refreshPrev(){const p=$('prev');if(p)p.outerHTML=prev()}
+
+const V=$('view');
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v==='create'){S.draft=null}go(b.dataset.v)});
+V.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.id==='q'){S.q=t.value;save();const pos=t.selectionStart;render();const n=$('q');n.focus();n.setSelectionRange(pos,pos);return}
+ if(t.dataset.k){S.draft[t.dataset.k]=t.value;save();refreshPrev()}
+ if(t.dataset.d){S.draft.data[t.dataset.d]=t.value;save();refreshPrev()}
+});
+V.addEventListener('change',e=>{
+ const t=e.target;
+ if(t.id==='ft'){S.ft=t.value;save();render()}
+ if(t.id==='f_dyn'){if(t.checked&&!isPro()){t.checked=false;S.draft.dyn=0;save();return needPro('QR dinamis')}S.draft.dyn=t.checked?1:0;save()}
+});
+V.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.go){if(d.go==='create')S.draft=null;return go(d.go)}
+ if(d.type){const t=TYPES.find(x=>x.k===d.type);if(t.pro&&!isPro())return needPro('Jenis '+t.n);S.draft.type=d.type;S.draft.data={};save();render();return}
+ if(d.color){S.draft.color=d.color;save();render();return}
+ if(d.cyc){S.cycle=d.cyc;save();render();return}
+ if(d.buy){S.pick=d.buy;S.paid=null;S.order=null;go('checkout');return}
+ if(d.m){S.method=d.m;save();render();return}
+ if(d.del){const x=S.qrs.find(q=>q.id==d.del);S.undo=x;S.qrs=S.qrs.filter(q=>q.id!=d.del);save();render();toast('"'+x.name+'" dihapus');return}
+ if(d.edit){const x=S.qrs.find(q=>q.id==d.edit);S.draft=JSON.parse(JSON.stringify(x));S.step=1;go('create');return}
+ if(d.copy){const x=S.qrs.find(q=>q.id==d.copy);navigator.clipboard.writeText(payload(x.type,x.data)).then(()=>toast('Isi QR disalin'),()=>toast('Tidak bisa menyalin di sini'));return}
+ if(b.id==='back'){if(S.step)S.step--;else{S.draft=null;S.view='list'}save();render();return}
+ if(b.id==='next'){
+  if(S.step<2){if(S.step===1&&!S.draft.name.trim()){S.draft.name=TYPES.find(t=>t.k===S.draft.type).n}S.step++;save();render();return}
+  const D=S.draft;
+  if(D.id){S.qrs=S.qrs.map(q=>q.id===D.id?D:q);toast('Perubahan disimpan')}
+  else{D.id=Date.now();D.scans=0;D.date=today();S.qrs.unshift(D);toast('Kode QR dibuat')}
+  S.draft=null;S.step=0;go('list');return}
+ if(b.id==='paynow'){pay(b);return}
+ if(b.id==='recheck'){poll();return}
+ if(b.id==='cancelwait'){clearTimeout(pt);S.order=null;save();render();return}
+ if(b.id==='done'){const a=S.after;S.after=null;S.paid=null;S.order=null;if(a==='create'){S.draft=null;go('create')}else go('list');return}
+});
+addEventListener('claude:export',e=>e.detail.setRows('#view',S.qrs.map(q=>({Nama:q.name,Jenis:TYPES.find(t=>t.k===q.type).n,Isi:payload(q.type,q.data),Dinamis:q.dyn?'Ya':'Tidak',Scan:q.scans,Dibuat:q.date}))));
+const boot=d=>{
+ if(d&&d.qrs)S=d;
+ const oid=new URLSearchParams(location.search).get('order_id');
+ if(oid){history.replaceState(null,'',location.pathname);S.order=oid;S.paid=null;S.view='checkout'}
+ render();
+ api('/api/me').then(m=>{S.plan=m.plan;S.planUntil=m.planUntil;save();render();if(S.view==='checkout'&&S.order)poll()},()=>toast('Server QRCOD tidak terjangkau'));
+};
+window.claude?.hot?.snapshot(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
